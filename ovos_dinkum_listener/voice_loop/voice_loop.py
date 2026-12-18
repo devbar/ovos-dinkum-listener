@@ -153,7 +153,10 @@ class DinkumVoiceLoop(VoiceLoop):
     stt_audio_bytes: bytes = bytes()
     min_stt_confidence: float = 0.6
     max_transcripts: int = 1
+    # timestamp of the last wake word detection OR user interaction;
+    # the hybrid listen window is measured from this point
     last_ww: float = -1.0
+    listen_timeout: float = 45.0
     speech_seconds_left: float = 0.0
     silence_seconds_left: float = 0.0
     confirmation_seconds_left: float = 0.0
@@ -375,7 +378,18 @@ class DinkumVoiceLoop(VoiceLoop):
                         raise e
 
             if self.state == ListeningState.WAITING_CMD:
-                self._wait_cmd(chunk)
+                if (
+                    self.listen_mode == ListeningMode.HYBRID
+                    and self.last_ww > 0
+                    and time.time() - self.last_ww > self.listen_timeout
+                ):
+                    LOG.info(
+                        "hybrid listen timeout reached, "
+                        "requiring wake word again"
+                    )
+                    self.reset_state()
+                else:
+                    self._wait_cmd(chunk)
 
             elif self.state == ListeningState.RECORDING:
                 self._in_recording(chunk)
@@ -973,6 +987,13 @@ class DinkumVoiceLoop(VoiceLoop):
             self.listen_mode == ListeningMode.CONTINUOUS
             or self.listen_mode == ListeningMode.HYBRID
         ):
+            if self.listen_mode == ListeningMode.HYBRID and any(
+                (utt[0] or "").strip() for utt in utts
+            ):
+                # the user actually said something: refresh the interaction
+                # timestamp so the hybrid window ends after listen_timeout
+                # seconds of silence, not a fixed period after the wake word
+                self.last_ww = time.time()
             self.state = ListeningState.WAITING_CMD
         elif self.vad_pre_wake_enabled:
             self.state = ListeningState.PRE_WAKE_VAD

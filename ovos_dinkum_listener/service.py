@@ -357,6 +357,7 @@ class OVOSDinkumVoiceService(Thread):
                     "wakeword_chunks_to_save", 15
                 ),
                 remove_silence=listener_config.get("remove_silence", False),
+                listen_timeout=listener_config.get("listen_timeout", 45),
                 wake_callback=self._record_begin,
                 text_callback=self._stt_text,
                 listenword_audio_callback=self._hotword_audio,
@@ -1375,6 +1376,9 @@ class OVOSDinkumVoiceService(Thread):
                 )
                 self.voice_loop.remove_silence = listener_config.get(
                     "remove_silence", False
+                )
+                self.voice_loop.listen_timeout = listener_config.get(
+                    "listen_timeout", 45
                 )
                 self.voice_loop.min_stt_confidence = listener_config.get(
                     "min_stt_confidence", 0.6

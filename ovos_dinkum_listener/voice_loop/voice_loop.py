@@ -686,7 +686,15 @@ class DinkumVoiceLoop(VoiceLoop):
                     self.state = ListeningState.BEFORE_COMMAND
                 # Wake word detected, begin recording voice command
                 self.reset_speech_timer()
-                self.stt_audio_bytes = bytes()
+                # keep the rewind buffer: stt_chunks still holds the last
+                # num_stt_rewind_chunks+1 chunks from before the wake word,
+                # and they were already streamed via stream_start(). Without
+                # this, stt_audio_bytes would only cover BEFORE_COMMAND
+                # onwards, and _vad_remove_silence (remove_silence=true, the
+                # default in ovos-config) would trim the rewind right out of
+                # the transcription audio again — cutting the first word for
+                # users who merge the command into the wake word.
+                self.stt_audio_bytes = b"".join(self.stt_chunks)
                 self.stt.stream_start()
                 if self.fallback_stt is not None:
                     self.fallback_stt.stream_start()
